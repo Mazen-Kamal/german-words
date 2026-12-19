@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>كلمات ألماني</title>
+<meta name="description" content="لعبة كلمات ألماني بسيطة: الكلمة بتنزل وانت تختار الترجمة الصح.">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="كلمات ألماني">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f4f1ea;
+    --bg-deep:#ece7db;
+    --card:#ffffff;
+    --ink:#24312c;
+    --muted:#77847d;
+    --line:#e3ded1;
+    --sage:#6f8f7d;
+    --sage-deep:#4f6b5c;
+    --good:#5f8f74;
+    --bad:#c0705f;
+    --der:#7c93a8;
+    --die:#b98a95;
+    --das:#8aa88f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;padding:0;height:100%;
+    overflow:hidden;overscroll-behavior:none;
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI","Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body{position:fixed;inset:0;}
+  #app{
+    position:absolute;inset:0;
+    display:grid;
+    grid-template-rows:auto 1fr auto;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 12px);
+    gap:8px;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:10px;font-size:14px;color:var(--muted);
+    padding:2px 4px;
+  }
+  .hud-item{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .hud-item b{color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums;}
+  #lives{display:flex;gap:5px;}
+  .heart{
+    width:11px;height:11px;border-radius:50%;
+    background:var(--bad);opacity:.9;transition:transform .2s, background .2s, opacity .2s;
+  }
+  .heart.gone{background:#d9d3c6;opacity:.55;transform:scale(.8);}
+
+  /* ---------- playfield ---------- */
+  #field{
+    position:relative;overflow:hidden;
+    border-radius:22px;
+    background:
+      radial-gradient(120% 80% at 50% 0%, #fbf9f4 0%, var(--bg-deep) 100%);
+    border:1px solid #e7e1d4;
+    box-shadow:inset 0 1px 0 #fff;
+  }
+  #wordcard{
+    position:absolute;left:50%;top:0;
+    transform:translate3d(-50%,0,0);
+    will-change:transform;
+    background:var(--card);
+    border:1px solid #eae5d9;
+    box-shadow:0 10px 22px -12px rgba(36,49,44,.35), 0 2px 6px rgba(36,49,44,.06);
+    border-radius:20px;
+    padding:16px 26px 18px;
+    text-align:center;
+    max-width:88%;
+    transition:background .18s, border-color .18s;
+  }
+  #wordcard.miss{border-color:var(--bad);background:#fbeeeb;}
+  #word{
+    font-size:clamp(28px,9vw,42px);
+    font-weight:700;
+    letter-spacing:.2px;
+    line-height:1.15;
+    direction:ltr;
+    unicode-bidi:isolate;
+    white-space:nowrap;
+  }
+  #word .art{font-weight:600;}
+  #word .art.der{color:var(--der);}
+  #word .art.die{color:var(--die);}
+  #word .art.das{color:var(--das);}
+  #hint{
+    margin-top:6px;font-size:12px;color:var(--muted);letter-spacing:.5px;
+    direction:ltr;height:14px;
+  }
+  #ground{
+    position:absolute;left:0;right:0;bottom:0;height:3px;
+    background:linear-gradient(90deg,transparent,rgba(111,143,125,.45),transparent);
+  }
+
+  /* ---------- answers ---------- */
+  #answerwrap{display:flex;flex-direction:column;gap:8px;}
+  #feedback{
+    height:22px;font-size:14px;color:var(--sage-deep);text-align:center;
+    opacity:0;transition:opacity .18s;
+    font-weight:600;
+  }
+  #feedback.show{opacity:1;}
+  #answers{
+    display:grid;grid-template-columns:1fr 1fr;gap:9px;
+  }
+  .ans{
+    appearance:none;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);
+    border-radius:16px;
+    min-height:62px;
+    padding:10px 8px;
+    font-family:inherit;font-size:clamp(18px,5.2vw,23px);
+    font-weight:600;line-height:1.2;
+    box-shadow:0 2px 0 #e7e1d4;
+    transition:transform .08s, background .15s, border-color .15s, color .15s;
+    cursor:pointer;
+    user-select:none;
+  }
+  .ans:active{transform:scale(.97);}
+  .ans.correct{background:#e8f1ea;border-color:var(--good);color:#3d6b52;box-shadow:0 2px 0 #cfe0d3;}
+  .ans.wrong{background:#fbeeeb;border-color:var(--bad);color:#a55747;box-shadow:0 2px 0 #efd6cf;}
+  .ans[disabled]{opacity:.92;}
+
+  /* ---------- overlays ---------- */
+  .screen{
+    position:absolute;inset:0;z-index:10;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;padding:28px;
+    background:rgba(244,241,234,.94);
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+  }
+  .screen.hidden{display:none;}
+  .screen h1{margin:0;font-size:clamp(30px,10vw,44px);font-weight:800;letter-spacing:-.5px;}
+  .screen p{margin:0;font-size:16px;line-height:1.75;color:#4d5a54;max-width:22em;}
+  .big-btn{
+    appearance:none;border:0;border-radius:999px;
+    background:var(--sage);color:#fff;
+    font-family:inherit;font-size:20px;font-weight:700;
+    padding:16px 46px;margin-top:8px;
+    box-shadow:0 10px 20px -10px rgba(79,107,92,.9);
+    cursor:pointer;transition:transform .08s;
+  }
+  .big-btn:active{transform:scale(.97);}
+  .stats{display:flex;gap:26px;margin:4px 0 2px;}
+  .stat{display:flex;flex-direction:column;gap:2px;}
+  .stat span{font-size:13px;color:var(--muted);}
+  .stat b{font-size:26px;font-variant-numeric:tabular-nums;}
+  .brand{font-size:12px;color:#9aa39d;letter-spacing:.4px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="hud-item"><span>النتيجة</span><b id="score">0</b></div>
+    <div id="lives" aria-label="المحاولات"></div>
+    <div class="hud-item"><span>أعلى</span><b id="best">0</b></div>
+  </header>
+
+  <div id="field">
+    <div id="wordcard"><div id="word"></div><div id="hint"></div></div>
+    <div id="ground"></div>
+  </div>
+
+  <div id="answerwrap">
+    <div id="feedback"></div>
+    <div id="answers"></div>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <h1>كلمات ألماني</h1>
+  <p>الكلمة بتنزل من فوق. اختار الترجمة الصح قبل ما توصل الأرض.<br>٣ غلطات واللعبة تخلص.</p>
+  <button class="big-btn" id="startBtn">يلا نبدأ</button>
+  <div class="brand">A1 / A2</div>
+</div>
+
+<div class="screen hidden" id="overScreen">
+  <h1 id="overTitle">خلصت!</h1>
+  <div class="stats">
+    <div class="stat"><span>نتيجتك</span><b id="finalScore">0</b></div>
+    <div class="stat"><span>أعلى نتيجة</span><b id="finalBest">0</b></div>
+  </div>
+  <p id="overNote"></p>
+  <button class="big-btn" id="againBtn">العب تاني</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ~105 A1/A2 words. p: n = noun (with article), v = verb, a = adjective
+  var WORDS = [
+    {de:"der Mann", ar:"الرجل", p:"n"},
+    {de:"die Frau", ar:"المرأة", p:"n"},
+    {de:"das Kind", ar:"الطفل", p:"n"},
+    {de:"das Haus", ar:"البيت", p:"n"},
+    {de:"die Schule", ar:"المدرسة", p:"n"},
+    {de:"der Lehrer", ar:"المدرس", p:"n"},
+    {de:"die Straße", ar:"الشارع", p:"n"},
+    {de:"das Auto", ar:"السيارة", p:"n"},
+    {de:"der Zug", ar:"القطار", p:"n"},
+    {de:"das Buch", ar:"الكتاب", p:"n"},
+    {de:"der Tisch", ar:"الطاولة", p:"n"},
+    {de:"der Stuhl", ar:"الكرسي", p:"n"},
+    {de:"die Tür", ar:"الباب", p:"n"},
+    {de:"das Fenster", ar:"الشباك", p:"n"},
+    {de:"das Wasser", ar:"الماء", p:"n"},
+    {de:"das Brot", ar:"الخبز", p:"n"},
+    {de:"der Apfel", ar:"التفاحة", p:"n"},
+    {de:"die Milch", ar:"الحليب", p:"n"},
+    {de:"der Kaffee", ar:"القهوة", p:"n"},
+    {de:"der Tee", ar:"الشاي", p:"n"},
+    {de:"das Frühstück", ar:"الفطار", p:"n"},
+    {de:"das Mittagessen", ar:"الغدا", p:"n"},
+    {de:"das Abendessen", ar:"العشا", p:"n"},
+    {de:"der Freund", ar:"الصاحب", p:"n"},
+    {de:"die Familie", ar:"العيلة", p:"n"},
+    {de:"die Mutter", ar:"الأم", p:"n"},
+    {de:"der Vater", ar:"الأب", p:"n"},
+    {de:"der Bruder", ar:"الأخ", p:"n"},
+    {de:"die Schwester", ar:"الأخت", p:"n"},
+    {de:"die Stadt", ar:"المدينة", p:"n"},
+    {de:"das Land", ar:"البلد", p:"n"},
+    {de:"der Garten", ar:"الجنينة", p:"n"},
+    {de:"die Küche", ar:"المطبخ", p:"n"},
+    {de:"das Zimmer", ar:"الأوضة", p:"n"},
+    {de:"der Tag", ar:"اليوم", p:"n"},
+    {de:"die Nacht", ar:"الليل", p:"n"},
+    {de:"der Morgen", ar:"الصبح", p:"n"},
+    {de:"der Abend", ar:"المسا", p:"n"},
+    {de:"die Woche", ar:"الأسبوع", p:"n"},
+    {de:"der Monat", ar:"الشهر", p:"n"},
+    {de:"das Jahr", ar:"السنة", p:"n"},
+    {de:"die Zeit", ar:"الوقت", p:"n"},
+    {de:"der Name", ar:"الاسم", p:"n"},
+    {de:"die Arbeit", ar:"الشغل", p:"n"},
+    {de:"der Arzt", ar:"الدكتور", p:"n"},
+    {de:"das Geld", ar:"الفلوس", p:"n"},
+    {de:"der Markt", ar:"السوق", p:"n"},
+    {de:"der Bahnhof", ar:"محطة القطر", p:"n"},
+    {de:"der Flughafen", ar:"المطار", p:"n"},
+    {de:"das Handy", ar:"الموبايل", p:"n"},
+    {de:"der Computer", ar:"الكمبيوتر", p:"n"},
+    {de:"die Farbe", ar:"اللون", p:"n"},
+    {de:"das Wetter", ar:"الجو", p:"n"},
+    {de:"die Sonne", ar:"الشمس", p:"n"},
+    {de:"der Regen", ar:"المطر", p:"n"},
+    {de:"der Schnee", ar:"التلج", p:"n"},
+    {de:"der Hund", ar:"الكلب", p:"n"},
+    {de:"die Katze", ar:"القطة", p:"n"},
+    {de:"der Baum", ar:"الشجرة", p:"n"},
+    {de:"die Blume", ar:"الزهرة", p:"n"},
+    {de:"das Meer", ar:"البحر", p:"n"},
+    {de:"der Berg", ar:"الجبل", p:"n"},
+    {de:"die Reise", ar:"الرحلة", p:"n"},
+    {de:"der Koffer", ar:"الشنطة", p:"n"},
+    {de:"die Frage", ar:"السؤال", p:"n"},
+    {de:"die Antwort", ar:"الإجابة", p:"n"},
+    {de:"das Beispiel", ar:"المثال", p:"n"},
+    {de:"die Sprache", ar:"اللغة", p:"n"},
+    {de:"das Wort", ar:"الكلمة", p:"n"},
+    {de:"der Satz", ar:"الجملة", p:"n"},
+    {de:"essen", ar:"يأكل", p:"v"},
+    {de:"trinken", ar:"يشرب", p:"v"},
+    {de:"gehen", ar:"يمشي", p:"v"},
+    {de:"kommen", ar:"يأتي", p:"v"},
+    {de:"fahren", ar:"يسوق", p:"v"},
+    {de:"lernen", ar:"يتعلم", p:"v"},
+    {de:"lesen", ar:"يقرأ", p:"v"},
+    {de:"schreiben", ar:"يكتب", p:"v"},
+    {de:"sprechen", ar:"يتكلم", p:"v"},
+    {de:"hören", ar:"يسمع", p:"v"},
+    {de:"sehen", ar:"يشوف", p:"v"},
+    {de:"kaufen", ar:"يشتري", p:"v"},
+    {de:"arbeiten", ar:"يشتغل", p:"v"},
+    {de:"schlafen", ar:"ينام", p:"v"},
+    {de:"wohnen", ar:"يسكن", p:"v"},
+    {de:"spielen", ar:"يلعب", p:"v"},
+    {de:"helfen", ar:"يساعد", p:"v"},
+    {de:"warten", ar:"ينتظر", p:"v"},
+    {de:"verstehen", ar:"يفهم", p:"v"},
+    {de:"brauchen", ar:"يحتاج", p:"v"},
+    {de:"groß", ar:"كبير", p:"a"},
+    {de:"klein", ar:"صغير", p:"a"},
+    {de:"gut", ar:"جيد", p:"a"},
+    {de:"schlecht", ar:"سيئ", p:"a"},
+    {de:"schnell", ar:"سريع", p:"a"},
+    {de:"langsam", ar:"بطيء", p:"a"},
+    {de:"teuer", ar:"غالي", p:"a"},
+    {de:"billig", ar:"رخيص", p:"a"},
+    {de:"schön", ar:"جميل", p:"a"},
+    {de:"neu", ar:"جديد", p:"a"},
+    {de:"alt", ar:"قديم", p:"a"},
+    {de:"warm", ar:"دافئ", p:"a"},
+    {de:"kalt", ar:"بارد", p:"a"},
+    {de:"leicht", ar:"سهل", p:"a"},
+    {de:"schwer", ar:"صعب", p:"a"}
+  ];
+
+  var LIVES = 3;
+  var BEST_KEY = "gw_best";
+
+  var el = {
+    field: document.getElementById("field"),
+    card: document.getElementById("wordcard"),
+    word: document.getElementById("word"),
+    hint: document.getElementById("hint"),
+    answers: document.getElementById("answers"),
+    feedback: document.getElementById("feedback"),
+    score: document.getElementById("score"),
+    best: document.getElementById("best"),
+    lives: document.getElementById("lives"),
+    start: document.getElementById("startScreen"),
+    over: document.getElementById("overScreen"),
+    finalScore: document.getElementById("finalScore"),
+    finalBest: document.getElementById("finalBest"),
+    overNote: document.getElementById("overNote")
+  };
+
+  var S = {
+    score: 0,
+    lives: LIVES,
+    best: readBest(),
+    mode: "start",
+    current: null,
+    options: [],
+    y: 0,
+    maxY: 0,
+    speed: 0,
+    lastT: 0,
+    raf: 0,
+    lastDe: "",
+    feedbackTimer: 0
+  };
+
+  function readBest(){
+    try { return parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; }
+    catch(e){ return 0; }
+  }
+  function writeBest(v){
+    try { localStorage.setItem(BEST_KEY, String(v)); } catch(e){}
+  }
+
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function pickWord(){
+    var w;
+    for (var i = 0; i < 40; i++){
+      w = WORDS[Math.floor(Math.random() * WORDS.length)];
+      if (w.de !== S.lastDe) break;
+    }
+    S.lastDe = w.de;
+    return w;
+  }
+
+  function buildOptions(word){
+    var same = WORDS.filter(function(w){ return w.p === word.p && w.ar !== word.ar; });
+    var other = WORDS.filter(function(w){ return w.p !== word.p && w.ar !== word.ar; });
+    var pool = shuffle(same.slice()).concat(shuffle(other.slice()));
+    var picked = [word.ar];
+    for (var i = 0; i < pool.length && picked.length < 4; i++){
+      if (picked.indexOf(pool[i].ar) === -1) picked.push(pool[i].ar);
+    }
+    return shuffle(picked);
+  }
+
+  function setWord(word){
+    var n = word.de.length;
+    el.word.style.fontSize = n <= 8 ? "clamp(28px,9vw,42px)"
+      : n <= 12 ? "clamp(24px,7.2vw,34px)"
+      : "clamp(20px,6vw,29px)";
+    var m = /^(der|die|das)\s+(.*)$/.exec(word.de);
+    if (m){
+      el.word.innerHTML = '<span class="art ' + m[1] + '">' + m[1] + '</span> ' + m[2];
+      el.hint.textContent = "اسم";
+    } else {
+      el.word.textContent = word.de;
+      el.hint.textContent = word.p === "v" ? "فعل" : "صفة";
+    }
+  }
+
+  function renderAnswers(){
+    el.answers.innerHTML = "";
+    S.options.forEach(function(ar){
+      var b = document.createElement("button");
+      b.className = "ans";
+      b.type = "button";
+      b.textContent = ar;
+      b.setAttribute("dir", "rtl");
+      b.addEventListener("click", function(){ onAnswer(b, ar); }, {passive:true});
+      el.answers.appendChild(b);
+    });
+  }
+
+  function updateHUD(){
+    el.score.textContent = S.score;
+    el.best.textContent = S.best;
+    el.lives.innerHTML = "";
+    for (var i = 0; i < LIVES; i++){
+      var h = document.createElement("div");
+      h.className = "heart" + (i < S.lives ? "" : " gone");
+      el.lives.appendChild(h);
+    }
+  }
+
+  function measure(){
+    S.maxY = Math.max(0, el.field.clientHeight - el.card.offsetHeight - 6);
+  }
+
+  function durationFor(score){
+    // starts around 7.4s, gets faster with score, floor 2.9s
+    return Math.max(2.9, 7.4 - score * 0.085);
+  }
+
+  function startRound(){
+    clearTimeout(S.feedbackTimer);
+    S.mode = "falling";
+    S.current = pickWord();
+    S.options = buildOptions(S.current);
+    setWord(S.current);
+    renderAnswers();
+    el.card.classList.remove("miss");
+    el.feedback.classList.remove("show");
+    el.feedback.textContent = "";
+    S.y = 0;
+    el.card.style.transform = "translate3d(-50%,0,0)";
+    measure();
+    S.speed = (S.maxY || 200) / durationFor(S.score);
+    S.lastT = performance.now();
+    cancelAnimationFrame(S.raf);
+    S.raf = requestAnimationFrame(tick);
+  }
+
+  function tick(t){
+    if (S.mode !== "falling") return;
+    var dt = Math.min(0.05, (t - S.lastT) / 1000);
+    S.lastT = t;
+    S.y += S.speed * dt;
+    if (S.y >= S.maxY){
+      S.y = S.maxY;
+      el.card.style.transform = "translate3d(-50%," + S.y.toFixed(1) + "px,0)";
+      miss("وصلت الأرض");
+      return;
+    }
+    el.card.style.transform = "translate3d(-50%," + S.y.toFixed(1) + "px,0)";
+    S.raf = requestAnimationFrame(tick);
+  }
+
+  function markButtons(chosenAr){
+    var btns = el.answers.querySelectorAll(".ans");
+    for (var i = 0; i < btns.length; i++){
+      var b = btns[i];
+      b.disabled = true;
+      if (b.textContent === S.current.ar) b.classList.add("correct");
+      else if (b.textContent === chosenAr) b.classList.add("wrong");
+    }
+  }
+
+  function onAnswer(btn, ar){
+    if (S.mode !== "falling") return;
+    if (ar === S.current.ar){
+      S.mode = "feedback";
+      cancelAnimationFrame(S.raf);
+      btn.classList.add("correct");
+      btn.disabled = true;
+      S.score += 1;
+      if (S.score > S.best){ S.best = S.score; writeBest(S.best); }
+      updateHUD();
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch(e){} }
+      S.feedbackTimer = setTimeout(startRound, 320);
+    } else {
+      miss("غلط", ar);
+    }
+  }
+
+  function miss(reason, chosenAr){
+    S.mode = "feedback";
+    cancelAnimationFrame(S.raf);
+    el.card.classList.add("miss");
+    markButtons(chosenAr || null);
+    S.lives -= 1;
+    updateHUD();
+    if (navigator.vibrate) { try { navigator.vibrate([30, 40, 30]); } catch(e){} }
+    el.feedback.textContent = S.current.de + " = " + S.current.ar;
+    el.feedback.classList.add("show");
+    if (S.lives <= 0){
+      S.feedbackTimer = setTimeout(gameOver, 1400);
+    } else {
+      S.feedbackTimer = setTimeout(startRound, 1500);
+    }
+  }
+
+  function gameOver(){
+    S.mode = "over";
+    cancelAnimationFrame(S.raf);
+    el.finalScore.textContent = S.score;
+    el.finalBest.textContent = S.best;
+    el.overNote.textContent = S.score >= S.best && S.score > 0
+      ? "ده رقمك الجديد، عاش!"
+      : "أعلى نتيجة عندك " + S.best + ". جرب تكسرها.";
+    el.over.classList.remove("hidden");
+  }
+
+  function resetGame(){
+    S.score = 0;
+    S.lives = LIVES;
+    S.lastDe = "";
+    updateHUD();
+    el.over.classList.add("hidden");
+    el.start.classList.add("hidden");
+    startRound();
+  }
+
+  document.getElementById("startBtn").addEventListener("click", resetGame);
+  document.getElementById("againBtn").addEventListener("click", resetGame);
+
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden){
+      cancelAnimationFrame(S.raf);
+    } else if (S.mode === "falling"){
+      S.lastT = performance.now();
+      S.raf = requestAnimationFrame(tick);
+    }
+  });
+
+  window.addEventListener("resize", function(){
+    if (S.mode === "falling"){
+      measure();
+      S.speed = (S.maxY || 200) / durationFor(S.score);
+    }
+  });
+
+  updateHUD();
+
+  if ("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
