@@ -109,7 +109,7 @@
   /* ---------- answers ---------- */
   #answerwrap{display:flex;flex-direction:column;gap:8px;}
   #feedback{
-    height:22px;font-size:14px;color:var(--sage-deep);text-align:center;
+    height:22px;font-size:15px;color:#3d6b52;text-align:center;
     opacity:0;transition:opacity .18s;
     font-weight:600;
   }
@@ -336,6 +336,7 @@
     score: 0,
     lives: LIVES,
     best: readBest(),
+    startBest: readBest(),
     mode: "start",
     current: null,
     options: [],
@@ -516,7 +517,7 @@
     cancelAnimationFrame(S.raf);
     el.finalScore.textContent = S.score;
     el.finalBest.textContent = S.best;
-    el.overNote.textContent = S.score >= S.best && S.score > 0
+    el.overNote.textContent = S.score > S.startBest
       ? "ده رقمك الجديد، عاش!"
       : "أعلى نتيجة عندك " + S.best + ". جرب تكسرها.";
     el.over.classList.remove("hidden");
@@ -526,6 +527,7 @@
     S.score = 0;
     S.lives = LIVES;
     S.lastDe = "";
+    S.startBest = S.best;
     updateHUD();
     el.over.classList.add("hidden");
     el.start.classList.add("hidden");

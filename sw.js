@@ -1,4 +1,4 @@
-const CACHE = "german-words-v1";
+const CACHE = "german-words-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,24 +27,33 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
-  // Navigations: serve the cached shell first so it opens offline.
+  // Pages: try the network first so updates land, fall back to the cached shell offline.
   if (req.mode === "navigate") {
     event.respondWith(
-      caches.match("./index.html").then((hit) => hit || fetch(req))
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
+          return res;
+        })
+        .catch(() => caches.match("./index.html").then((hit) => hit || caches.match("./")))
     );
     return;
   }
 
+  // Everything else: cache first, refresh in the background.
   event.respondWith(
     caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        if (res && res.ok && new URL(req.url).origin === self.location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.ok && new URL(req.url).origin === self.location.origin) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
     })
   );
 });
