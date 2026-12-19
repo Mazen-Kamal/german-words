@@ -189,6 +189,7 @@
     -webkit-backdrop-filter:blur(6px);
   }
   .screen.hidden{display:none;}
+  .hidden{display:none !important;}
   .screen h1{margin:0;font-size:clamp(30px,10vw,44px);font-weight:800;letter-spacing:-.5px;}
   .screen p{margin:0;font-size:16px;line-height:1.75;color:#4d5a54;max-width:22em;}
   .big-btn{
@@ -239,6 +240,7 @@
   </div>
   <div class="lvl-note" id="levelNote"></div>
   <button class="big-btn" id="startBtn">يلا نبدأ</button>
+  <button class="linkish hidden" id="installBtn" type="button">ثبّت اللعبة على الشاشة الرئيسية</button>
 </div>
 
 <div class="screen hidden" id="overScreen">
@@ -872,6 +874,48 @@
   S.best = readBest(S.level);
   updateHUD();
   paintPicker();
+
+  // ---------- install button ----------
+  var installBtn = document.getElementById("installBtn");
+  var deferredPrompt = null;
+  var INSTALL_KEY = "gw_install_dismissed";
+
+  function isInstalled(){
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    if (window.navigator && window.navigator.standalone) return true;
+    return false;
+  }
+
+  function installAllowed(){
+    if (isInstalled()) return false;
+    try { if (localStorage.getItem(INSTALL_KEY) === "1") return false; } catch(e){}
+    return true;
+  }
+
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installAllowed()) installBtn.classList.remove("hidden");
+  });
+
+  installBtn.addEventListener("click", function(){
+    if (!deferredPrompt){ installBtn.classList.add("hidden"); return; }
+    var p = deferredPrompt;
+    deferredPrompt = null;
+    installBtn.classList.add("hidden");
+    try { localStorage.setItem(INSTALL_KEY, "1"); } catch(e){}
+    p.prompt();
+    if (p.userChoice && p.userChoice.then){
+      p.userChoice.then(function(){}, function(){});
+    }
+  });
+
+  window.addEventListener("appinstalled", function(){
+    deferredPrompt = null;
+    installBtn.classList.add("hidden");
+  });
+
+  if (isInstalled()) installBtn.classList.add("hidden");
 
   if ("serviceWorker" in navigator){
     window.addEventListener("load", function(){
