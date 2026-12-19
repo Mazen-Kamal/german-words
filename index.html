@@ -84,6 +84,7 @@
     transition:background .18s, border-color .18s;
   }
   #wordcard.miss{border-color:var(--bad);background:#fbeeeb;}
+  #wordcard.hit{border-color:var(--good);background:#e9f2ec;box-shadow:0 10px 26px -12px rgba(95,143,116,.55);}
   #word{
     font-size:clamp(28px,9vw,42px);
     font-weight:700;
@@ -108,6 +109,7 @@
 
   /* ---------- answers ---------- */
   #answerwrap{display:flex;flex-direction:column;gap:8px;}
+  .ans.wide{grid-column:1 / -1;}
   #feedback{
     height:22px;font-size:15px;color:#3d6b52;text-align:center;
     opacity:0;transition:opacity .18s;
@@ -134,6 +136,48 @@
   .ans.correct{background:#e8f1ea;border-color:var(--good);color:#3d6b52;box-shadow:0 2px 0 #cfe0d3;}
   .ans.wrong{background:#fbeeeb;border-color:var(--bad);color:#a55747;box-shadow:0 2px 0 #efd6cf;}
   .ans[disabled]{opacity:.92;}
+
+  /* ---------- answer effects ---------- */
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden;}
+  .particle{
+    position:absolute;width:7px;height:7px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    animation:burst .38s ease-out forwards;
+  }
+  @keyframes burst{
+    to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.25);opacity:0;}
+  }
+  .plusone{
+    position:absolute;transform:translate(-50%,-50%);
+    font-size:22px;font-weight:800;color:var(--sage-deep);
+    animation:rise .4s ease-out forwards;
+  }
+  @keyframes rise{
+    to{transform:translate(-50%,calc(-50% - 46px));opacity:0;}
+  }
+  #flash{
+    position:fixed;inset:0;pointer-events:none;z-index:8;
+    background:#8fbfa4;opacity:0;transition:opacity .18s ease-out;
+  }
+  #flash.on{opacity:.15;transition:none;}
+
+  /* ---------- level picker ---------- */
+  .levels{display:flex;gap:8px;margin-top:2px;}
+  .lvl{
+    appearance:none;border:1px solid var(--line);background:var(--card);
+    color:#5a6a62;font-family:inherit;font-size:16px;font-weight:700;
+    padding:10px 22px;border-radius:999px;cursor:pointer;
+    transition:background .15s,color .15s,border-color .15s,transform .08s;
+    box-shadow:0 2px 0 #e7e1d4;
+  }
+  .lvl:active{transform:scale(.97);}
+  .lvl.on{background:var(--sage);border-color:var(--sage);color:#fff;box-shadow:0 2px 0 #5c7a68;}
+  .lvl-note{font-size:13px;color:var(--muted);margin-top:-4px;min-height:18px;}
+  .linkish{
+    appearance:none;border:0;background:none;color:var(--muted);
+    font-family:inherit;font-size:14px;text-decoration:underline;
+    cursor:pointer;padding:6px;margin-top:-4px;
+  }
 
   /* ---------- overlays ---------- */
   .screen{
@@ -182,11 +226,19 @@
   </div>
 </div>
 
+<div id="fx"></div>
+<div id="flash"></div>
+
 <div class="screen" id="startScreen">
   <h1>كلمات ألماني</h1>
   <p>الكلمة بتنزل من فوق. اختار الترجمة الصح قبل ما توصل الأرض.<br>٣ غلطات واللعبة تخلص.</p>
+  <div class="levels" id="levelPicker">
+    <button class="lvl" type="button" data-lvl="a1">A1</button>
+    <button class="lvl" type="button" data-lvl="a2">A2</button>
+    <button class="lvl" type="button" data-lvl="b1">B1</button>
+  </div>
+  <div class="lvl-note" id="levelNote"></div>
   <button class="big-btn" id="startBtn">يلا نبدأ</button>
-  <div class="brand">A1 / A2</div>
 </div>
 
 <div class="screen hidden" id="overScreen">
@@ -197,6 +249,7 @@
   </div>
   <p id="overNote"></p>
   <button class="big-btn" id="againBtn">العب تاني</button>
+  <button class="linkish" id="changeLevel" type="button">غيّر المستوى</button>
 </div>
 
 <script>
@@ -205,115 +258,248 @@
 
   // ~105 A1/A2 words. p: n = noun (with article), v = verb, a = adjective
   var WORDS = [
-    {de:"der Mann", ar:"الرجل", p:"n"},
-    {de:"die Frau", ar:"المرأة", p:"n"},
-    {de:"das Kind", ar:"الطفل", p:"n"},
-    {de:"das Haus", ar:"البيت", p:"n"},
-    {de:"die Schule", ar:"المدرسة", p:"n"},
-    {de:"der Lehrer", ar:"المدرس", p:"n"},
-    {de:"die Straße", ar:"الشارع", p:"n"},
-    {de:"das Auto", ar:"السيارة", p:"n"},
-    {de:"der Zug", ar:"القطار", p:"n"},
-    {de:"das Buch", ar:"الكتاب", p:"n"},
-    {de:"der Tisch", ar:"الطاولة", p:"n"},
-    {de:"der Stuhl", ar:"الكرسي", p:"n"},
-    {de:"die Tür", ar:"الباب", p:"n"},
-    {de:"das Fenster", ar:"الشباك", p:"n"},
-    {de:"das Wasser", ar:"الماء", p:"n"},
-    {de:"das Brot", ar:"الخبز", p:"n"},
-    {de:"der Apfel", ar:"التفاحة", p:"n"},
-    {de:"die Milch", ar:"الحليب", p:"n"},
-    {de:"der Kaffee", ar:"القهوة", p:"n"},
-    {de:"der Tee", ar:"الشاي", p:"n"},
-    {de:"das Frühstück", ar:"الفطار", p:"n"},
-    {de:"das Mittagessen", ar:"الغدا", p:"n"},
-    {de:"das Abendessen", ar:"العشا", p:"n"},
-    {de:"der Freund", ar:"الصاحب", p:"n"},
-    {de:"die Familie", ar:"العيلة", p:"n"},
-    {de:"die Mutter", ar:"الأم", p:"n"},
-    {de:"der Vater", ar:"الأب", p:"n"},
-    {de:"der Bruder", ar:"الأخ", p:"n"},
-    {de:"die Schwester", ar:"الأخت", p:"n"},
-    {de:"die Stadt", ar:"المدينة", p:"n"},
-    {de:"das Land", ar:"البلد", p:"n"},
-    {de:"der Garten", ar:"الجنينة", p:"n"},
-    {de:"die Küche", ar:"المطبخ", p:"n"},
-    {de:"das Zimmer", ar:"الأوضة", p:"n"},
-    {de:"der Tag", ar:"اليوم", p:"n"},
-    {de:"die Nacht", ar:"الليل", p:"n"},
-    {de:"der Morgen", ar:"الصبح", p:"n"},
-    {de:"der Abend", ar:"المسا", p:"n"},
-    {de:"die Woche", ar:"الأسبوع", p:"n"},
-    {de:"der Monat", ar:"الشهر", p:"n"},
-    {de:"das Jahr", ar:"السنة", p:"n"},
-    {de:"die Zeit", ar:"الوقت", p:"n"},
-    {de:"der Name", ar:"الاسم", p:"n"},
-    {de:"die Arbeit", ar:"الشغل", p:"n"},
-    {de:"der Arzt", ar:"الدكتور", p:"n"},
-    {de:"das Geld", ar:"الفلوس", p:"n"},
-    {de:"der Markt", ar:"السوق", p:"n"},
-    {de:"der Bahnhof", ar:"محطة القطر", p:"n"},
-    {de:"der Flughafen", ar:"المطار", p:"n"},
-    {de:"das Handy", ar:"الموبايل", p:"n"},
-    {de:"der Computer", ar:"الكمبيوتر", p:"n"},
-    {de:"die Farbe", ar:"اللون", p:"n"},
-    {de:"das Wetter", ar:"الجو", p:"n"},
-    {de:"die Sonne", ar:"الشمس", p:"n"},
-    {de:"der Regen", ar:"المطر", p:"n"},
-    {de:"der Schnee", ar:"التلج", p:"n"},
-    {de:"der Hund", ar:"الكلب", p:"n"},
-    {de:"die Katze", ar:"القطة", p:"n"},
-    {de:"der Baum", ar:"الشجرة", p:"n"},
-    {de:"die Blume", ar:"الزهرة", p:"n"},
-    {de:"das Meer", ar:"البحر", p:"n"},
-    {de:"der Berg", ar:"الجبل", p:"n"},
-    {de:"die Reise", ar:"الرحلة", p:"n"},
-    {de:"der Koffer", ar:"الشنطة", p:"n"},
-    {de:"die Frage", ar:"السؤال", p:"n"},
-    {de:"die Antwort", ar:"الإجابة", p:"n"},
-    {de:"das Beispiel", ar:"المثال", p:"n"},
-    {de:"die Sprache", ar:"اللغة", p:"n"},
-    {de:"das Wort", ar:"الكلمة", p:"n"},
-    {de:"der Satz", ar:"الجملة", p:"n"},
-    {de:"essen", ar:"يأكل", p:"v"},
-    {de:"trinken", ar:"يشرب", p:"v"},
-    {de:"gehen", ar:"يمشي", p:"v"},
-    {de:"kommen", ar:"يأتي", p:"v"},
-    {de:"fahren", ar:"يسوق", p:"v"},
-    {de:"lernen", ar:"يتعلم", p:"v"},
-    {de:"lesen", ar:"يقرأ", p:"v"},
-    {de:"schreiben", ar:"يكتب", p:"v"},
-    {de:"sprechen", ar:"يتكلم", p:"v"},
-    {de:"hören", ar:"يسمع", p:"v"},
-    {de:"sehen", ar:"يشوف", p:"v"},
-    {de:"kaufen", ar:"يشتري", p:"v"},
-    {de:"arbeiten", ar:"يشتغل", p:"v"},
-    {de:"schlafen", ar:"ينام", p:"v"},
-    {de:"wohnen", ar:"يسكن", p:"v"},
-    {de:"spielen", ar:"يلعب", p:"v"},
-    {de:"helfen", ar:"يساعد", p:"v"},
-    {de:"warten", ar:"ينتظر", p:"v"},
-    {de:"verstehen", ar:"يفهم", p:"v"},
-    {de:"brauchen", ar:"يحتاج", p:"v"},
-    {de:"groß", ar:"كبير", p:"a"},
-    {de:"klein", ar:"صغير", p:"a"},
-    {de:"gut", ar:"جيد", p:"a"},
-    {de:"schlecht", ar:"سيئ", p:"a"},
-    {de:"schnell", ar:"سريع", p:"a"},
-    {de:"langsam", ar:"بطيء", p:"a"},
-    {de:"teuer", ar:"غالي", p:"a"},
-    {de:"billig", ar:"رخيص", p:"a"},
-    {de:"schön", ar:"جميل", p:"a"},
-    {de:"neu", ar:"جديد", p:"a"},
-    {de:"alt", ar:"قديم", p:"a"},
-    {de:"warm", ar:"دافئ", p:"a"},
-    {de:"kalt", ar:"بارد", p:"a"},
-    {de:"leicht", ar:"سهل", p:"a"},
-    {de:"schwer", ar:"صعب", p:"a"}
+    {de:"der Mann", ar:"الرجل", p:"n", l:"a1"},
+    {de:"die Frau", ar:"المرأة", p:"n", l:"a1"},
+    {de:"das Kind", ar:"الطفل", p:"n", l:"a1"},
+    {de:"das Haus", ar:"البيت", p:"n", l:"a1"},
+    {de:"die Schule", ar:"المدرسة", p:"n", l:"a1"},
+    {de:"der Lehrer", ar:"المدرس", p:"n", l:"a1"},
+    {de:"die Straße", ar:"الشارع", p:"n", l:"a1"},
+    {de:"das Auto", ar:"السيارة", p:"n", l:"a1"},
+    {de:"der Zug", ar:"القطار", p:"n", l:"a1"},
+    {de:"das Buch", ar:"الكتاب", p:"n", l:"a1"},
+    {de:"der Tisch", ar:"الطاولة", p:"n", l:"a1"},
+    {de:"der Stuhl", ar:"الكرسي", p:"n", l:"a2"},
+    {de:"die Tür", ar:"الباب", p:"n", l:"a2"},
+    {de:"das Fenster", ar:"الشباك", p:"n", l:"a2"},
+    {de:"das Wasser", ar:"الماء", p:"n", l:"a1"},
+    {de:"das Brot", ar:"الخبز", p:"n", l:"a1"},
+    {de:"der Apfel", ar:"التفاحة", p:"n", l:"a1"},
+    {de:"die Milch", ar:"الحليب", p:"n", l:"a1"},
+    {de:"der Kaffee", ar:"القهوة", p:"n", l:"a1"},
+    {de:"der Tee", ar:"الشاي", p:"n", l:"a1"},
+    {de:"das Frühstück", ar:"الفطار", p:"n", l:"a1"},
+    {de:"das Mittagessen", ar:"الغدا", p:"n", l:"a2"},
+    {de:"der Freund", ar:"الصاحب", p:"n", l:"a1"},
+    {de:"die Familie", ar:"العيلة", p:"n", l:"a1"},
+    {de:"die Mutter", ar:"الأم", p:"n", l:"a1"},
+    {de:"der Vater", ar:"الأب", p:"n", l:"a1"},
+    {de:"der Bruder", ar:"الأخ", p:"n", l:"a1"},
+    {de:"die Schwester", ar:"الأخت", p:"n", l:"a1"},
+    {de:"die Stadt", ar:"المدينة", p:"n", l:"a1"},
+    {de:"das Land", ar:"البلد", p:"n", l:"a1"},
+    {de:"der Garten", ar:"الجنينة", p:"n", l:"a1"},
+    {de:"die Küche", ar:"المطبخ", p:"n", l:"a1"},
+    {de:"das Zimmer", ar:"الأوضة", p:"n", l:"a1"},
+    {de:"der Tag", ar:"اليوم", p:"n", l:"a1"},
+    {de:"die Nacht", ar:"الليل", p:"n", l:"a1"},
+    {de:"der Morgen", ar:"الصبح", p:"n", l:"a1"},
+    {de:"der Abend", ar:"المسا", p:"n", l:"a1"},
+    {de:"die Woche", ar:"الأسبوع", p:"n", l:"a1"},
+    {de:"der Monat", ar:"الشهر", p:"n", l:"b1"},
+    {de:"das Jahr", ar:"السنة", p:"n", l:"a1"},
+    {de:"die Zeit", ar:"الوقت", p:"n", l:"a1"},
+    {de:"der Name", ar:"الاسم", p:"n", l:"a1"},
+    {de:"die Arbeit", ar:"الشغل", p:"n", l:"a1"},
+    {de:"der Arzt", ar:"الدكتور", p:"n", l:"a1"},
+    {de:"das Geld", ar:"الفلوس", p:"n", l:"a1"},
+    {de:"der Markt", ar:"السوق", p:"n", l:"a2"},
+    {de:"der Bahnhof", ar:"محطة القطر", p:"n", l:"a1"},
+    {de:"der Flughafen", ar:"المطار", p:"n", l:"a1"},
+    {de:"das Handy", ar:"الموبايل", p:"n", l:"a1"},
+    {de:"der Computer", ar:"الكمبيوتر", p:"n", l:"a1"},
+    {de:"die Farbe", ar:"اللون", p:"n", l:"a1"},
+    {de:"das Wetter", ar:"الجو", p:"n", l:"a1"},
+    {de:"die Sonne", ar:"الشمس", p:"n", l:"a1"},
+    {de:"der Regen", ar:"المطر", p:"n", l:"a1"},
+    {de:"der Schnee", ar:"التلج", p:"n", l:"a2"},
+    {de:"der Hund", ar:"الكلب", p:"n", l:"a1"},
+    {de:"die Katze", ar:"القطة", p:"n", l:"a2"},
+    {de:"der Baum", ar:"الشجرة", p:"n", l:"a1"},
+    {de:"die Blume", ar:"الزهرة", p:"n", l:"a1"},
+    {de:"das Meer", ar:"البحر", p:"n", l:"a1"},
+    {de:"der Berg", ar:"الجبل", p:"n", l:"a2"},
+    {de:"die Reise", ar:"الرحلة", p:"n", l:"a1"},
+    {de:"der Koffer", ar:"الشنطة", p:"n", l:"a1"},
+    {de:"die Frage", ar:"السؤال", p:"n", l:"a1"},
+    {de:"die Antwort", ar:"الإجابة", p:"n", l:"a1"},
+    {de:"das Beispiel", ar:"المثال", p:"n", l:"a1"},
+    {de:"die Sprache", ar:"اللغة", p:"n", l:"a1"},
+    {de:"das Wort", ar:"الكلمة", p:"n", l:"a1"},
+    {de:"der Satz", ar:"الجملة", p:"n", l:"a2"},
+    {de:"essen", ar:"يأكل", p:"v", l:"a1"},
+    {de:"trinken", ar:"يشرب", p:"v", l:"a1"},
+    {de:"gehen", ar:"يمشي", p:"v", l:"a1"},
+    {de:"kommen", ar:"يأتي", p:"v", l:"a1"},
+    {de:"fahren", ar:"يسوق", p:"v", l:"a1"},
+    {de:"lernen", ar:"يتعلم", p:"v", l:"a1"},
+    {de:"lesen", ar:"يقرأ", p:"v", l:"a1"},
+    {de:"schreiben", ar:"يكتب", p:"v", l:"a1"},
+    {de:"sprechen", ar:"يتكلم", p:"v", l:"a1"},
+    {de:"hören", ar:"يسمع", p:"v", l:"a1"},
+    {de:"sehen", ar:"يشوف", p:"v", l:"a1"},
+    {de:"kaufen", ar:"يشتري", p:"v", l:"a1"},
+    {de:"arbeiten", ar:"يشتغل", p:"v", l:"a1"},
+    {de:"schlafen", ar:"ينام", p:"v", l:"a1"},
+    {de:"wohnen", ar:"يسكن", p:"v", l:"a1"},
+    {de:"spielen", ar:"يلعب", p:"v", l:"a1"},
+    {de:"helfen", ar:"يساعد", p:"v", l:"a1"},
+    {de:"warten", ar:"ينتظر", p:"v", l:"a1"},
+    {de:"verstehen", ar:"يفهم", p:"v", l:"a1"},
+    {de:"brauchen", ar:"يحتاج", p:"v", l:"a1"},
+    {de:"groß", ar:"كبير", p:"a", l:"a1"},
+    {de:"klein", ar:"صغير", p:"a", l:"a1"},
+    {de:"gut", ar:"جيد", p:"a", l:"a1"},
+    {de:"schlecht", ar:"سيئ", p:"a", l:"a1"},
+    {de:"schnell", ar:"سريع", p:"a", l:"a1"},
+    {de:"langsam", ar:"بطيء", p:"a", l:"a1"},
+    {de:"teuer", ar:"غالي", p:"a", l:"a1"},
+    {de:"billig", ar:"رخيص", p:"a", l:"a1"},
+    {de:"schön", ar:"جميل", p:"a", l:"a1"},
+    {de:"neu", ar:"جديد", p:"a", l:"a1"},
+    {de:"alt", ar:"قديم", p:"a", l:"a1"},
+    {de:"warm", ar:"دافئ", p:"a", l:"a2"},
+    {de:"kalt", ar:"بارد", p:"a", l:"a2"},
+    {de:"leicht", ar:"سهل", p:"a", l:"a1"},
+    {de:"schwer", ar:"صعب", p:"a", l:"a1"},
+    {de:"die Erfahrung", ar:"الخبرة", p:"n", l:"a2"},
+    {de:"die Entscheidung", ar:"القرار", p:"n", l:"b1"},
+    {de:"die Möglichkeit", ar:"الإمكانية", p:"n", l:"b1"},
+    {de:"die Verantwortung", ar:"المسؤولية", p:"n", l:"b1"},
+    {de:"die Gesellschaft", ar:"المجتمع", p:"n", l:"b1"},
+    {de:"die Beziehung", ar:"العلاقة", p:"n", l:"b1"},
+    {de:"die Entwicklung", ar:"التطور", p:"n", l:"b1"},
+    {de:"die Bedeutung", ar:"المعنى", p:"n", l:"b1"},
+    {de:"der Vorschlag", ar:"الاقتراح", p:"n", l:"a2"},
+    {de:"der Vorteil", ar:"الميزة", p:"n", l:"b1"},
+    {de:"der Nachteil", ar:"العيب", p:"n", l:"b1"},
+    {de:"der Grund", ar:"السبب", p:"n", l:"b1"},
+    {de:"der Unterschied", ar:"الفرق", p:"n", l:"a2"},
+    {de:"das Verhalten", ar:"السلوك", p:"n", l:"b1"},
+    {de:"das Ergebnis", ar:"النتيجة", p:"n", l:"a1"},
+    {de:"das Ziel", ar:"الهدف", p:"n", l:"a2"},
+    {de:"das Gespräch", ar:"الحوار", p:"n", l:"a1"},
+    {de:"das Angebot", ar:"العرض", p:"n", l:"a1"},
+    {de:"die Lösung", ar:"الحل", p:"n", l:"a1"},
+    {de:"die Absicht", ar:"النية", p:"n", l:"b1"},
+    {de:"entscheiden", ar:"يقرر", p:"v", l:"b1"},
+    {de:"vorschlagen", ar:"يقترح", p:"v", l:"b1"},
+    {de:"erklären", ar:"يوضح", p:"v", l:"a1"},
+    {de:"erreichen", ar:"يحقق", p:"v", l:"a2"},
+    {de:"vergleichen", ar:"يقارن", p:"v", l:"a2"},
+    {de:"vermeiden", ar:"يتجنب", p:"v", l:"b1"},
+    {de:"erwarten", ar:"يتوقع", p:"v", l:"b1"},
+    {de:"beschreiben", ar:"يوصف", p:"v", l:"a2"},
+    {de:"empfehlen", ar:"يرشح", p:"v", l:"a1"},
+    {de:"teilnehmen", ar:"يشارك", p:"v", l:"a2"},
+    {de:"zuhören", ar:"يستمع", p:"v", l:"a2"},
+    {de:"zuverlässig", ar:"موثوق", p:"a", l:"b1"},
+    {de:"anstrengend", ar:"مرهق", p:"a", l:"b1"},
+    {de:"neugierig", ar:"فضولي", p:"a", l:"b1"},
+    {de:"kompliziert", ar:"معقد", p:"a", l:"b1"},
+    {de:"ehrlich", ar:"صادق", p:"a", l:"b1"},
+    {de:"langweilig", ar:"ممل", p:"a", l:"a2"},
+    {de:"spannend", ar:"مشوق", p:"a", l:"a2"},
+    {de:"deutlich", ar:"واضح", p:"a", l:"a2"},
+    {de:"das Büro", ar:"المكتب", p:"n", l:"a2"},
+    {de:"das Gesicht", ar:"الوش", p:"n", l:"a2"},
+    {de:"das Hemd", ar:"القميص", p:"n", l:"a2"},
+    {de:"das Kleid", ar:"الفستان", p:"n", l:"a2"},
+    {de:"das Konzert", ar:"الحفلة الموسيقية", p:"n", l:"a2"},
+    {de:"das Messer", ar:"السكينة", p:"n", l:"a2"},
+    {de:"das Museum", ar:"المتحف", p:"n", l:"a2"},
+    {de:"das Ohr", ar:"الودن", p:"n", l:"a2"},
+    {de:"das Pferd", ar:"الحصان", p:"n", l:"a2"},
+    {de:"das Radio", ar:"الراديو", p:"n", l:"a2"},
+    {de:"das Rezept", ar:"الوصفة", p:"n", l:"a2"},
+    {de:"das Schiff", ar:"المركب", p:"n", l:"a2"},
+    {de:"das Stück", ar:"القطعة", p:"n", l:"a2"},
+    {de:"das Tier", ar:"الحيوان", p:"n", l:"a2"},
+    {de:"das Wohnzimmer", ar:"أوضة الجلوس", p:"n", l:"a2"},
+    {de:"das Interesse", ar:"الاهتمام", p:"n", l:"a2"},
+    {de:"das Gefühl", ar:"الإحساس", p:"n", l:"b1"},
+    {de:"das Geheimnis", ar:"السر", p:"n", l:"b1"},
+    {de:"das Gesetz", ar:"القانون", p:"n", l:"b1"},
+    {de:"das Urteil", ar:"الحكم", p:"n", l:"b1"},
+    {de:"das Erlebnis", ar:"التجربة", p:"n", l:"b1"},
+    {de:"das Risiko", ar:"المخاطرة", p:"n", l:"b1"},
+    {de:"das Verbot", ar:"المنع", p:"n", l:"b1"},
+    {de:"das Werkzeug", ar:"العدة", p:"n", l:"b1"},
+    {de:"der Käse", ar:"الجبنة", p:"n", l:"a2"},
+    {de:"der Körper", ar:"الجسم", p:"n", l:"a2"},
+    {de:"der Nachbar", ar:"الجار", p:"n", l:"a2"},
+    {de:"der Strand", ar:"الشاطئ", p:"n", l:"a2"},
+    {de:"der Traum", ar:"الحلم", p:"n", l:"a2"},
+    {de:"der Fluss", ar:"النهر", p:"n", l:"a2"},
+    {de:"der Himmel", ar:"السما", p:"n", l:"a2"},
+    {de:"der Wunsch", ar:"الأمنية", p:"n", l:"a2"},
+    {de:"der Erfolg", ar:"النجاح", p:"n", l:"b1"},
+    {de:"der Eindruck", ar:"الانطباع", p:"n", l:"b1"},
+    {de:"der Zweifel", ar:"الشك", p:"n", l:"b1"},
+    {de:"der Zweck", ar:"الغرض", p:"n", l:"b1"},
+    {de:"der Zufall", ar:"الصدفة", p:"n", l:"b1"},
+    {de:"der Mut", ar:"الشجاعة", p:"n", l:"b1"},
+    {de:"der Rat", ar:"النصيحة", p:"n", l:"b1"},
+    {de:"die Brille", ar:"النضارة", p:"n", l:"a2"},
+    {de:"die Brücke", ar:"الكوبري", p:"n", l:"a2"},
+    {de:"die Idee", ar:"الفكرة", p:"n", l:"a2"},
+    {de:"die Insel", ar:"الجزيرة", p:"n", l:"a2"},
+    {de:"die Krankheit", ar:"المرض", p:"n", l:"a2"},
+    {de:"die Musik", ar:"الموسيقى", p:"n", l:"a2"},
+    {de:"die Nachricht", ar:"الرسالة", p:"n", l:"a2"},
+    {de:"die Universität", ar:"الجامعة", p:"n", l:"a2"},
+    {de:"die Verspätung", ar:"التأخير", p:"n", l:"a2"},
+    {de:"die Wolke", ar:"السحابة", p:"n", l:"a2"},
+    {de:"die Meinung", ar:"الرأي", p:"n", l:"a2"},
+    {de:"die Freiheit", ar:"الحرية", p:"n", l:"b1"},
+    {de:"die Wahrheit", ar:"الحقيقة", p:"n", l:"b1"},
+    {de:"die Geduld", ar:"الصبر", p:"n", l:"b1"},
+    {de:"die Sicherheit", ar:"الأمان", p:"n", l:"b1"},
+    {de:"die Zukunft", ar:"المستقبل", p:"n", l:"b1"},
+    {de:"die Fähigkeit", ar:"القدرة", p:"n", l:"b1"},
+    {de:"die Umgebung", ar:"المحيط", p:"n", l:"b1"},
+    {de:"die Gewohnheit", ar:"العادة", p:"n", l:"b1"},
+    {de:"die Sorge", ar:"القلق", p:"n", l:"b1"},
+    {de:"die Mühe", ar:"المجهود", p:"n", l:"b1"},
+    {de:"die Grenze", ar:"الحدود", p:"n", l:"b1"},
+    {de:"die Werbung", ar:"الإعلانات", p:"n", l:"b1"},
+    {de:"die Versicherung", ar:"التأمين", p:"n", l:"b1"},
+    {de:"die Steuer", ar:"الضريبة", p:"n", l:"b1"},
+    {de:"die Kündigung", ar:"فسخ العقد", p:"n", l:"b1"},
+    {de:"die Bewerbung", ar:"التقديم على شغل", p:"n", l:"a2"},
+    {de:"die Ausbildung", ar:"التدريب المهني", p:"n", l:"a2"},
+    {de:"die Forschung", ar:"البحث", p:"n", l:"b1"},
+    {de:"die Wissenschaft", ar:"العلم", p:"n", l:"b1"},
+    {de:"die Wirtschaft", ar:"الاقتصاد", p:"n", l:"b1"},
+    {de:"bewerben", ar:"يتقدم بطلب", p:"v", l:"a2"},
+    {de:"besprechen", ar:"يتناقش", p:"v", l:"b1"},
+    {de:"bestätigen", ar:"يأكد", p:"v", l:"a2"},
+    {de:"beschweren", ar:"يشتكي", p:"v", l:"a2"},
+    {de:"überlegen", ar:"يفكر", p:"v", l:"b1"},
+    {de:"versprechen", ar:"يوعد", p:"v", l:"b1"},
+    {de:"verlieren", ar:"يخسر", p:"v", l:"a2"},
+    {de:"gewinnen", ar:"يكسب", p:"v", l:"a1"},
+    {de:"anbieten", ar:"يعرض", p:"v", l:"a1"},
+    {de:"ablehnen", ar:"يرفض", p:"v", l:"b1"},
+    {de:"interessieren", ar:"يهتم", p:"v", l:"a2"},
+    {de:"pünktlich", ar:"دقيق في المواعيد", p:"a", l:"a1"},
+    {de:"höflich", ar:"مؤدب", p:"a", l:"b1"},
+    {de:"gefährlich", ar:"خطير", p:"a", l:"a2"},
+    {de:"gesund", ar:"صحي", p:"a", l:"a2"},
+    {de:"müde", ar:"تعبان", p:"a", l:"a1"},
+    {de:"fleißig", ar:"مجتهد", p:"a", l:"a2"},
+    {de:"ruhig", ar:"هادي", p:"a", l:"a1"},
+    {de:"günstig", ar:"بسعر كويس", p:"a", l:"a1"}
   ];
 
   var LIVES = 3;
-  var BEST_KEY = "gw_best";
+  var LEVEL_KEY = "gw_level";
+  var LEVELS = {
+    a1: {name:"A1", rank:1, start:8.6, floor:4.0, step:0.075, note:"البدايات: كلمات أساسية وأبطأ"},
+    a2: {name:"A2", rank:2, start:7.4, floor:2.9, step:0.085, note:"متوسط: كلمات أكتر وسرعة متوسطة"},
+    b1: {name:"B1", rank:3, start:6.2, floor:2.2, step:0.09, note:"أصعب وأسرع: كلمات B1"}
+  };
+  var FIVE_OPTIONS_AT = 8;
 
   var el = {
     field: document.getElementById("field"),
@@ -335,8 +521,13 @@
   var S = {
     score: 0,
     lives: LIVES,
-    best: readBest(),
-    startBest: readBest(),
+    level: "a2",
+    best: 0,
+    startBest: 0,
+    pool: [],
+    order: [],
+    window: 0,
+    used: 0,
     mode: "start",
     current: null,
     options: [],
@@ -349,12 +540,19 @@
     feedbackTimer: 0
   };
 
-  function readBest(){
-    try { return parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; }
+  function readLevel(){
+    try {
+      var v = localStorage.getItem(LEVEL_KEY);
+      return LEVELS[v] ? v : "a2";
+    } catch(e){ return "a2"; }
+  }
+  function bestKey(lvl){ return "gw_best_" + lvl; }
+  function readBest(lvl){
+    try { return parseInt(localStorage.getItem(bestKey(lvl)) || "0", 10) || 0; }
     catch(e){ return 0; }
   }
-  function writeBest(v){
-    try { localStorage.setItem(BEST_KEY, String(v)); } catch(e){}
+  function writeBest(lvl, v){
+    try { localStorage.setItem(bestKey(lvl), String(v)); } catch(e){}
   }
 
   function shuffle(a){
@@ -365,22 +563,67 @@
     return a;
   }
 
-  function pickWord(){
-    var w;
-    for (var i = 0; i < 40; i++){
-      w = WORDS[Math.floor(Math.random() * WORDS.length)];
-      if (w.de !== S.lastDe) break;
-    }
-    S.lastDe = w.de;
-    return w;
+  function buildPool(level){
+    var rank = LEVELS[level].rank;
+    return WORDS.filter(function(w){ return LEVELS[w.l].rank <= rank; });
   }
 
-  function buildOptions(word){
-    var same = WORDS.filter(function(w){ return w.p === word.p && w.ar !== word.ar; });
-    var other = WORDS.filter(function(w){ return w.p !== word.p && w.ar !== word.ar; });
+  function difficulty(w){
+    var base = LEVELS[w.l].rank * 10;
+    var len = w.de.replace(/^(der|die|das)\s+/, "").length;
+    var d = base + Math.min(len, 12) * 0.6;
+    if (w.p === "n") d += 1.5;
+    if (w.p === "v") d += 0.5;
+    return d;
+  }
+
+  function buildQueue(){
+    var arr = S.pool.slice();
+    // sort by a difficulty score, with a little noise so every run differs
+    for (var i = 0; i < arr.length; i++){
+      arr[i]._d = difficulty(arr[i]) + Math.random() * 9;
+      arr[i]._used = false;
+    }
+    arr.sort(function(a, b){ return a._d - b._d; });
+    S.order = arr;
+    S.used = 0;
+    S.window = Math.min(10, arr.length);
+  }
+
+  function pickWord(){
+    if (!S.order.length) buildQueue();
+    for (var guard = 0; guard < 400; guard++){
+      if (S.used >= S.order.length) buildQueue();
+      var hi = Math.min(S.window, S.order.length);
+      var free = [];
+      for (var i = 0; i < hi; i++){
+        if (!S.order[i]._used) free.push(i);
+      }
+      if (!free.length){
+        // nothing left in the current window: open it a bit wider
+        S.window = Math.min(S.order.length, S.window + 5);
+        continue;
+      }
+      var idx = free[Math.floor(Math.random() * free.length)];
+      var w = S.order[idx];
+      if (w.de === S.lastDe && free.length > 1) continue;
+      w._used = true;
+      S.used += 1;
+      S.window = Math.min(S.order.length, S.window + 1);
+      S.lastDe = w.de;
+      return w;
+    }
+    var fallback = S.order[0];
+    S.lastDe = fallback.de;
+    return fallback;
+  }
+
+  function buildOptions(word, count){
+    var same = S.pool.filter(function(w){ return w.p === word.p && w.ar !== word.ar; });
+    var other = S.pool.filter(function(w){ return w.p !== word.p && w.ar !== word.ar; });
     var pool = shuffle(same.slice()).concat(shuffle(other.slice()));
     var picked = [word.ar];
-    for (var i = 0; i < pool.length && picked.length < 4; i++){
+    for (var i = 0; i < pool.length && picked.length < count; i++){
       if (picked.indexOf(pool[i].ar) === -1) picked.push(pool[i].ar);
     }
     return shuffle(picked);
@@ -392,20 +635,20 @@
       : n <= 12 ? "clamp(24px,7.2vw,34px)"
       : "clamp(20px,6vw,29px)";
     var m = /^(der|die|das)\s+(.*)$/.exec(word.de);
+    var pos = word.p === "n" ? "اسم" : (word.p === "v" ? "فعل" : "صفة");
     if (m){
       el.word.innerHTML = '<span class="art ' + m[1] + '">' + m[1] + '</span> ' + m[2];
-      el.hint.textContent = "اسم";
     } else {
       el.word.textContent = word.de;
-      el.hint.textContent = word.p === "v" ? "فعل" : "صفة";
     }
+    el.hint.textContent = pos + " · " + LEVELS[S.level].name;
   }
 
   function renderAnswers(){
     el.answers.innerHTML = "";
-    S.options.forEach(function(ar){
+    S.options.forEach(function(ar, idx){
       var b = document.createElement("button");
-      b.className = "ans";
+      b.className = (S.options.length === 5 && idx === 4) ? "ans wide" : "ans";
       b.type = "button";
       b.textContent = ar;
       b.setAttribute("dir", "rtl");
@@ -430,18 +673,21 @@
   }
 
   function durationFor(score){
-    // starts around 7.4s, gets faster with score, floor 2.9s
-    return Math.max(2.9, 7.4 - score * 0.085);
+    var cfg = LEVELS[S.level];
+    // steady climb: every point shaves a little time off, down to the level's floor
+    return Math.max(cfg.floor, cfg.start - score * cfg.step);
   }
 
   function startRound(){
     clearTimeout(S.feedbackTimer);
     S.mode = "falling";
     S.current = pickWord();
-    S.options = buildOptions(S.current);
+    var count = S.score >= FIVE_OPTIONS_AT ? 5 : 4;
+    S.options = buildOptions(S.current, count);
     setWord(S.current);
     renderAnswers();
     el.card.classList.remove("miss");
+    el.card.classList.remove("hit");
     el.feedback.classList.remove("show");
     el.feedback.textContent = "";
     S.y = 0;
@@ -478,6 +724,42 @@
     }
   }
 
+  function celebrate(){
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var f = document.getElementById("flash");
+    if (f && !reduce){
+      f.classList.add("on");
+      setTimeout(function(){ f.classList.remove("on"); }, 90);
+    }
+    if (reduce) return;
+    var fx = document.getElementById("fx");
+    if (!fx) return;
+    var r = el.card.getBoundingClientRect();
+    var cx = r.left + r.width / 2;
+    var cy = r.top + r.height / 2;
+    var colors = ["#6f8f7d", "#8aa88f", "#d9a441"];
+    for (var i = 0; i < 12; i++){
+      var p = document.createElement("span");
+      p.className = "particle";
+      var a = Math.random() * Math.PI * 2;
+      var rad = 24 + Math.random() * 48;
+      p.style.left = cx + "px";
+      p.style.top = cy + "px";
+      p.style.background = colors[i % 3];
+      p.style.setProperty("--dx", (Math.cos(a) * rad).toFixed(1) + "px");
+      p.style.setProperty("--dy", (Math.sin(a) * rad).toFixed(1) + "px");
+      fx.appendChild(p);
+      (function(node){ setTimeout(function(){ if (node.parentNode) node.parentNode.removeChild(node); }, 420); })(p);
+    }
+    var pop = document.createElement("span");
+    pop.className = "plusone";
+    pop.textContent = "+1";
+    pop.style.left = cx + "px";
+    pop.style.top = (r.top - 6) + "px";
+    fx.appendChild(pop);
+    setTimeout(function(){ if (pop.parentNode) pop.parentNode.removeChild(pop); }, 420);
+  }
+
   function onAnswer(btn, ar){
     if (S.mode !== "falling") return;
     if (ar === S.current.ar){
@@ -486,8 +768,10 @@
       btn.classList.add("correct");
       btn.disabled = true;
       S.score += 1;
-      if (S.score > S.best){ S.best = S.score; writeBest(S.best); }
+      if (S.score > S.best){ S.best = S.score; writeBest(S.level, S.best); }
       updateHUD();
+      el.card.classList.add("hit");
+      celebrate();
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch(e){} }
       S.feedbackTimer = setTimeout(startRound, 320);
     } else {
@@ -527,6 +811,10 @@
     S.score = 0;
     S.lives = LIVES;
     S.lastDe = "";
+    S.pool = buildPool(S.level);
+    S.order = [];
+    buildQueue();
+    S.best = readBest(S.level);
     S.startBest = S.best;
     updateHUD();
     el.over.classList.add("hidden");
@@ -534,8 +822,35 @@
     startRound();
   }
 
+  var picker = document.getElementById("levelPicker");
+  var levelNote = document.getElementById("levelNote");
+
+  function paintPicker(){
+    var btns = picker.querySelectorAll(".lvl");
+    for (var i = 0; i < btns.length; i++){
+      btns[i].classList.toggle("on", btns[i].getAttribute("data-lvl") === S.level);
+    }
+    levelNote.textContent = LEVELS[S.level].note;
+    el.best.textContent = readBest(S.level);
+  }
+
+  picker.addEventListener("click", function(e){
+    var b = e.target && e.target.closest ? e.target.closest(".lvl") : null;
+    if (!b) return;
+    var lvl = b.getAttribute("data-lvl");
+    if (!LEVELS[lvl]) return;
+    S.level = lvl;
+    try { localStorage.setItem(LEVEL_KEY, lvl); } catch(err){}
+    paintPicker();
+  });
+
   document.getElementById("startBtn").addEventListener("click", resetGame);
   document.getElementById("againBtn").addEventListener("click", resetGame);
+  document.getElementById("changeLevel").addEventListener("click", function(){
+    el.over.classList.add("hidden");
+    el.start.classList.remove("hidden");
+    paintPicker();
+  });
 
   document.addEventListener("visibilitychange", function(){
     if (document.hidden){
@@ -553,7 +868,10 @@
     }
   });
 
+  S.level = readLevel();
+  S.best = readBest(S.level);
   updateHUD();
+  paintPicker();
 
   if ("serviceWorker" in navigator){
     window.addEventListener("load", function(){

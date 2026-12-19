@@ -1,4 +1,4 @@
-const CACHE = "german-words-v2";
+const CACHE = "german-words-v3";
 const ASSETS = [
   "./",
   "./index.html",
